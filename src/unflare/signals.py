@@ -195,22 +195,16 @@ def classify(
 
     # 3. A Turnstile widget with nothing in the way: a form guard, not a block.
     if widgets:
+        # A widget with no challenge markers around it is a form guard on a page
+        # that is otherwise served normally. Calling that a challenge is how a
+        # library ends up clicking a comment form and reporting a false alarm.
+        signals_widget = ["dom.turnstile_widget"]
         if text_length >= CONTENT_MIN:
-            return Detection(
-                verdict=Verdict.CLEAR,
-                signals=["dom.turnstile_widget", "content.present"],
-                mode="widget-idle",
-                title=str(probe.get("title") or ""),
-                url=url or str(probe.get("url") or ""),
-                status=status,
-                text_length=text_length,
-                elapsed_ms=elapsed_ms,
-                detail={"widgets": widgets},
-            )
+            signals_widget.append("content.present")
         return Detection(
-            verdict=Verdict.CHALLENGE,
-            signals=["dom.turnstile_widget"],
-            mode="widget",
+            verdict=Verdict.CLEAR,
+            signals=signals_widget,
+            mode="widget-idle",
             title=str(probe.get("title") or ""),
             url=url or str(probe.get("url") or ""),
             status=status,

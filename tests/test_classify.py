@@ -54,7 +54,7 @@ BLOCK_TEXT_ONLY = dict(
         (NOPECHA_INTERSTITIAL, Verdict.CHALLENGE, "interstitial"),
         (INDEED_INTERSTITIAL, Verdict.CHALLENGE, "interstitial"),
         (GLASSDOOR_INTERSTITIAL, Verdict.CHALLENGE, "interstitial"),
-        (TURNSTILE_DEMO, Verdict.CHALLENGE, "widget"),
+        (TURNSTILE_DEMO, Verdict.CLEAR, "widget-idle"),
         (BLOCK_1020, Verdict.BLOCKED, None),
         (BLOCK_TEXT_ONLY, Verdict.BLOCKED, None),
     ],

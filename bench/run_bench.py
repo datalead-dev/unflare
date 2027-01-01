@@ -93,7 +93,9 @@ async def run_new(page, adapter, target, timeout_s: float) -> dict[str, Any]:
     error = ""
     outcome = None
     try:
-        outcome = await asyncio.wait_for(client.open(page, target["url"]), timeout_s)
+        outcome = await asyncio.wait_for(
+            client.open(page, target["url"], force_widget=target["kind"] == "turnstile"), timeout_s
+        )
     except asyncio.TimeoutError:
         error = f"timed out after {timeout_s:.0f}s"
     except Exception as exc:  # noqa: BLE001
@@ -119,6 +121,7 @@ async def main() -> int:
     parser.add_argument("--timeout", type=float, default=70.0, help="per-target budget in seconds")
     parser.add_argument("--headful", action="store_true", default=True)
     parser.add_argument("--out", default=str(HERE / "results" / f"bench-{int(time.time())}.json"))
+    parser.add_argument("--append", action="store_true", help="add to an existing --out file instead of replacing it")
     args = parser.parse_args()
 
     if args.impl in ("old", "both"):
@@ -186,6 +189,12 @@ async def main() -> int:
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if args.append and out.exists():
+        try:
+            existing = json.loads(out.read_text()).get("records", [])
+        except (OSError, json.JSONDecodeError):
+            existing = []
+        records = existing + records
     out.write_text(json.dumps({"generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "records": records}, indent=1))
     table = render(records, impls, args.runs)
     print()

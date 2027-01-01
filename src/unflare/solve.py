@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import replace
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -103,6 +104,26 @@ class Unflare:
             self.backend = adapter.backend
         return adapter
 
+    async def _probe(self, adapter: PageAdapter) -> dict[str, Any]:
+        """Read the probe, tolerating a page that navigates while we look.
+
+        Cloudflare's interstitial often redirects itself the moment clearance
+        lands. That destroys the JavaScript context mid-call, which is not a
+        failure of the page: wait for the new document and read it again.
+        """
+        last: Exception | None = None
+        for attempt in range(3):
+            try:
+                return await adapter.probe()
+            except BackendError as exc:
+                last = exc
+                text = str(exc).lower()
+                if not any(k in text for k in ("context was destroyed", "navigat", "execution context")):
+                    raise
+                await asyncio.sleep(0.2 * (attempt + 1))
+        assert last is not None
+        raise last
+
     def _classify_probe(self, probe: dict[str, Any], elapsed_ms: int = 0) -> Detection:
         return signals.classify(
             probe,
@@ -117,7 +138,7 @@ class Unflare:
         """Classify the current page without clicking anything."""
         adapter = self._adapter(page)
         started = signals.new_timer()
-        probe = await adapter.probe()
+        probe = await self._probe(adapter)
         detection = self._classify_probe(probe, signals.new_timer() - started)
         self.log.debug(
             "detect",
@@ -137,21 +158,28 @@ class Unflare:
         script is in the first HTML, so the first probe already sees it.
         """
         started = signals.new_timer()
-        probe = await adapter.probe()
+        probe = await self._probe(adapter)
         detection = self._classify_probe(probe, signals.new_timer() - started)
-        if detection.verdict is not Verdict.CLEAR or probe.get("ready") == "complete":
+        # A challenge or a block is already the answer. CLEAR and UNKNOWN both
+        # get a bounded second look: a widget can render late, and an empty shell
+        # is worth waiting on for a moment before it is called unknown.
+        if detection.verdict in (Verdict.CHALLENGE, Verdict.BLOCKED):
+            return detection
+        if detection.verdict is Verdict.CLEAR and probe.get("ready") == "complete":
             return detection
         deadline = time.monotonic() + self.config["settle_ms"] / 1000
         while time.monotonic() < deadline:
             await asyncio.sleep(self.config["poll_ms"] / 1000)
-            probe = await adapter.probe()
+            probe = await self._probe(adapter)
             detection = self._classify_probe(probe, signals.new_timer() - started)
-            if detection.verdict is not Verdict.CLEAR or probe.get("ready") == "complete":
+            if detection.verdict in (Verdict.CHALLENGE, Verdict.BLOCKED):
+                return detection
+            if detection.verdict is Verdict.CLEAR and probe.get("ready") == "complete":
                 return detection
         return detection
 
     # -- solving --------------------------------------------------------
-    async def pass_challenge(self, page: Any | None = None) -> Outcome:
+    async def pass_challenge(self, page: Any | None = None, *, force_widget: bool = False) -> Outcome:
         """Get through a challenge if one is present. Returns an :class:`Outcome`.
 
         Raises only for things the caller must handle: a backend failure, a
@@ -166,6 +194,11 @@ class Unflare:
         step_started = signals.new_timer()
         detection = await self._settle(adapter)
         steps["detect"] += signals.new_timer() - step_started
+
+        if force_widget and detection.mode == "widget-idle":
+            # The caller wants the widget's token, not just "the page is fine".
+            detection = replace(detection, verdict=Verdict.CHALLENGE, mode="widget",
+                                signals=detection.signals + ["forced.widget"])
 
         if detection.verdict is Verdict.CLEAR:
             return self._finish(
@@ -321,7 +354,16 @@ class Unflare:
         # pragma: no cover
 
     # -- open: navigate, solve, remember ---------------------------------
-    async def open(self, page: Any, url: str, *, session: bool | None = None) -> Outcome:
+    async def solve_widget(self, page: Any | None = None) -> Outcome:
+        """Click a Turnstile widget and wait for its token.
+
+        Use this when you need the token itself (a guarded form), not just to know
+        whether the page is reachable. ``pass_challenge`` deliberately leaves an
+        idle widget alone.
+        """
+        return await self.pass_challenge(page, force_widget=True)
+
+    async def open(self, page: Any, url: str, *, session: bool | None = None, force_widget: bool = False) -> Outcome:
         """Navigate to ``url``, get through what is in the way, and report."""
         adapter = self._adapter(page)
         use_session = self.session is not None if session is None else session
@@ -335,7 +377,7 @@ class Unflare:
         self._status = status
         self._url = final_url or url
         self._headers = {}
-        outcome = await self.pass_challenge(adapter)
+        outcome = await self.pass_challenge(adapter, force_widget=force_widget)
         if outcome.solved and use_session and self.session is not None:
             try:
                 self.session.save(self._url, await adapter.cookies())
@@ -358,11 +400,11 @@ class Unflare:
         while time.monotonic() < end:
             try:
                 if mode == "widget":
-                    probe = await adapter.probe()
+                    probe = await self._probe(adapter)
                     if int(probe.get("turnstile_token_length") or 0) >= 20:
                         return True
                 else:
-                    probe = await adapter.probe()
+                    probe = await self._probe(adapter)
                     detection = self._classify_probe(probe)
                     if detection.verdict is Verdict.CLEAR:
                         return True
@@ -374,7 +416,7 @@ class Unflare:
                         grace_end = min(time.monotonic() + self.config["grace_s"], end)
                         while time.monotonic() < grace_end:
                             await asyncio.sleep(self.config["poll_ms"] / 1000)
-                            if self._classify_probe(await adapter.probe()).verdict is Verdict.CLEAR:
+                            if self._classify_probe(await self._probe(adapter)).verdict is Verdict.CLEAR:
                                 return True
                         return True
             except StepTimeout:

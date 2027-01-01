@@ -6,7 +6,7 @@
       "url": "https://example.com/",
       "kind": "plain",
       "expect": "pass",
-      "marker": "Example Domain",
+      "marker": "documentation examples",
       "why": "trivial page: must not regress, and must not be touched"
     },
     {
@@ -73,7 +73,8 @@
       "url": "/widget-live",
       "kind": "fixture-widget",
       "expect": "pass",
-      "why": "a healthy page that merely embeds a Turnstile widget"
+      "why": "a healthy page that merely embeds a Turnstile widget",
+      "marker": "How to scrape politely"
     }
   ]
 }

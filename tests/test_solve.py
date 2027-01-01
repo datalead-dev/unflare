@@ -51,7 +51,7 @@ def test_widget_challenge_solves_on_first_click(widget):
         on_click=click,
     )
     client = make(adapter)
-    outcome = asyncio.run(client.pass_challenge(adapter))
+    outcome = asyncio.run(client.solve_widget(adapter))
     assert outcome.solved is True
     assert outcome.attempts == 1
     assert adapter.clicks and adapter.clicks[0] == (widget.x + 30, widget.y + widget.height / 2)
@@ -167,3 +167,69 @@ def test_clean_url_drops_the_challenge_token():
     assert clean_url("https://x.com/a?__cf_chl_rt_tk=abc123&b=2") == "https://x.com/a?b=2"
     assert clean_url("https://x.com/a?__cf_chl_rt_tk=abc123") == "https://x.com/a"
     assert clean_url("https://x.com/a?b=2") == "https://x.com/a?b=2"
+
+
+def test_idle_widget_is_clear_until_you_ask_for_it(widget):
+    """A widget on a healthy page is a form guard: no click unless asked."""
+    adapter = FakeAdapter(probe(title="Article", text_length=20, turnstile_widgets=1), widget=widget)
+    client = make(adapter)
+    assert asyncio.run(client.pass_challenge(adapter)).solved is True
+    assert adapter.clicks == []
+
+
+def test_solve_widget_clicks_and_waits_for_the_token(widget):
+    def click(adapter):
+        adapter.state["turnstile_token_length"] = 32
+
+    adapter = FakeAdapter(probe(title="Demo", text_length=20, turnstile_widgets=1), widget=widget, on_click=click)
+    client = make(adapter)
+    outcome = asyncio.run(client.solve_widget(adapter))
+    assert outcome.solved is True
+    assert adapter.clicks
+
+
+def test_a_page_that_navigates_mid_probe_is_retried():
+    """Cloudflare redirects itself after clearance; that is not an error."""
+    from unflare.errors import BackendError
+
+    calls = {"n": 0}
+
+    class Navigating(FakeAdapter):
+        async def probe(self, timeout_ms: int = 10_000) -> dict:
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise BackendError(
+                    "page.evaluate failed: Page.evaluate: Execution context was destroyed, "
+                    "most likely because of a navigation"
+                )
+            return dict(self.state)
+
+    adapter = Navigating(probe())
+    client = make(adapter)
+    outcome = asyncio.run(client.pass_challenge(adapter))
+    assert outcome.solved is True
+    assert calls["n"] >= 3
+
+
+def test_unknown_page_gets_a_bounded_second_look(widget):
+    """A widget that renders late must still be found."""
+    adapter = FakeAdapter(probe(title="", text_length=0))
+
+    async def probe_later(self=None):
+        adapter.state.update({"title": "Demo", "turnstile_widgets": 1, "text_length": 30})
+        return dict(adapter.state)
+
+    original = adapter.probe
+    state = {"n": 0}
+
+    async def probe_then_render(timeout_ms: int = 10_000):
+        state["n"] += 1
+        if state["n"] == 1:
+            return await original()
+        return await probe_later()
+
+    adapter.probe = probe_then_render
+    client = make(adapter, settle_ms=300)
+    outcome = asyncio.run(client.solve_widget(adapter))
+    assert outcome.detection.verdict is not None
+    assert state["n"] > 1

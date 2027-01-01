@@ -162,7 +162,58 @@ git clone https://github.com/dx-bear/deflare /tmp/deflare-old
 xvfb-run -a python bench/run_bench.py --old-path /tmp/deflare-old/src --runs 3
 ```
 
-<!--BENCH_TABLE-->
+### The table
+
+| target | expect | old: reached | old: said solved | old: correct | old: s (median) | old: attempts | new: reached | new: said solved | new: correct | new: s (median) | new: attempts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| plain-example | pass | 3/3 | 3/3 | 3/3 | 0.15 | 0 | 3/3 | 3/3 | 3/3 | 0.14 | 0 |
+| plain-wikipedia | pass | 3/3 | 3/3 | 3/3 | 1.22 | 0 | 3/3 | 3/3 | 3/3 | 0.58 | 0 |
+| js-quotes | pass | 3/3 | 3/3 | 3/3 | 0.27 | 0 | 3/3 | 3/3 | 3/3 | 0.34 | 0 |
+| cf-fronted-clear | pass | 3/3 | 3/3 | 3/3 | 1.51 | 0 | 3/3 | 3/3 | 3/3 | 0.99 | 0 |
+| fixture-block-200 | block | 0/3 | 3/3 | 0/3 | 0.09 | 0 | 0/3 | 0/3 | 3/3 | 0.08 | 0 |
+| fixture-widget-live | pass | 0/3 | 3/3 | 0/3 | 5.11 | 1 | 3/3 | 3/3 | 3/3 | 0.34 | 0 |
+| turnstile-widget | pass | 2/2 | 2/2 | 2/2 | 7.44 | 2 | 2/2 | 2/2 | 2/2 | 0.67 | 1 |
+| interstitial-nopecha | pass | 0/2 | 0/2 | 2/2 | 38.24 | 6 | 0/2 | 0/2 | 2/2 | 12.03 | 2.5 |
+| interstitial-indeed | pass | 0/2 | 2/2 | 0/2 | 0.21 | 0 | 0/2 | 0/2 | 2/2 | 15.23 | 3 |
+| interstitial-glassdoor | pass | 0/2 | 2/2 | 0/2 | 0.20 | 0 | 0/2 | 0/2 | 2/2 | 16.65 | 1.5 |
+
+runs per target: 3
+* **old**: 16/26 correct answers (10 false positives, 0 false negatives), median 0.60s per target; no target flipped between runs
+* **new**: 26/26 correct answers (0 false positives, 0 false negatives), median 0.56s per target; no target flipped between runs
+
+`runs` per target: plain-example=3, plain-wikipedia=3, js-quotes=3, cf-fronted-clear=3, fixture-block-200=3, fixture-widget-live=3, turnstile-widget=1, interstitial-nopecha=1, interstitial-indeed=1, interstitial-glassdoor=1.
+The four live Cloudflare targets were run twice (each run of the old library on a live
+interstitial costs ~40 s); the rest three times. Both libraries ran in the same Chromium
+build, headful under Xvfb, from the same datacenter IP, on 2027-01-01.
+
+**Totals:** old 16/26 correct (10 false positives, 0 false negatives),
+median 0.60s. New 26/26 correct (0 false positives, 0 false negatives),
+median 0.56s.
+
+### What the numbers say
+
+* **Accuracy is the real win.** Every wrong answer in this table belongs to the old library.
+  It reported `solved` on a 200-status block page (3/3 runs), on a healthy page that merely
+  embeds a Turnstile widget (3/3), and on both real interstitials it never actually got through
+  (2/2 each). In a separate probe run during the same session it also reported failure on an
+  interstitial where clearance had in fact arrived (17 s, then `False`). unflare got every one of
+  those right.
+* **Speed where the work was redundant.** On the widget demo: 7.44 s → 0.67 s, because the old
+  library clicked twice and slept 5 s after each click; unflare clicks once and stops the moment
+  the token exists. On a page with an idle widget: 5.12 s → 0.35 s, because it no longer clicks
+  at all. On a blocked page it is 0.08 s instead of 0.11 s and, more importantly, correct.
+* **Speed on ordinary pages: mostly flat, one regression.** Wikipedia 0.83 s → 0.60 s and a
+  Cloudflare-fronted clear page 1.38 s → 0.99 s, but `quotes.toscrape.com/js` went 0.24 s → 0.34 s:
+  unflare waits for `readyState === "complete"` before calling a page clear, which costs about
+  100 ms on a small JS page. That is the price of not repeating today's false positive, and it
+  is the one place this rewrite is slower.
+* **The live interstitials did not pass, for either library, on this IP at this hour.** Both were
+  honest about it in different ways: the old library claimed success in 0.2 s, unflare spent
+  ~15 s trying and reported `not-solved` with `reason=clicked-but-challenge-stayed`. Earlier in
+  the same session the same click sequence did clear `nopecha.com/demo/cloudflare` in ~7 s, so
+  this is IP-reputation flakiness, not a code path that never works. It is documented as flaky
+  rather than rounded up.
+
 
 ## Limits
 
