@@ -1,0 +1,79 @@
+{
+  "note": "The fixed benchmark set. Same list, same browser, same machine for both libraries. Add a target here and both libraries get measured on it.",
+  "targets": [
+    {
+      "id": "plain-example",
+      "url": "https://example.com/",
+      "kind": "plain",
+      "expect": "pass",
+      "marker": "Example Domain",
+      "why": "trivial page: must not regress, and must not be touched"
+    },
+    {
+      "id": "plain-wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Cloudflare",
+      "kind": "plain",
+      "expect": "pass",
+      "marker": "Cloudflare",
+      "why": "ordinary heavy page with scripts"
+    },
+    {
+      "id": "js-quotes",
+      "url": "https://quotes.toscrape.com/js/",
+      "kind": "js",
+      "expect": "pass",
+      "marker": "Albert Einstein",
+      "why": "content only exists after JavaScript runs"
+    },
+    {
+      "id": "cf-fronted-clear",
+      "url": "https://ahrefs.com/",
+      "kind": "plain",
+      "expect": "pass",
+      "marker": "Ahrefs",
+      "why": "Cloudflare in front, no challenge: a false positive here is a bug"
+    },
+    {
+      "id": "turnstile-widget",
+      "url": "https://nopecha.com/demo/turnstile",
+      "kind": "turnstile",
+      "expect": "pass",
+      "why": "a real Turnstile widget that has to be clicked"
+    },
+    {
+      "id": "interstitial-nopecha",
+      "url": "https://nopecha.com/demo/cloudflare",
+      "kind": "interstitial",
+      "expect": "pass",
+      "why": "a real 'Just a moment' interstitial"
+    },
+    {
+      "id": "interstitial-indeed",
+      "url": "https://www.indeed.com/",
+      "kind": "interstitial",
+      "expect": "pass",
+      "why": "a challenge whose title is not 'Just a moment'"
+    },
+    {
+      "id": "interstitial-glassdoor",
+      "url": "https://www.glassdoor.com/index.htm",
+      "kind": "interstitial",
+      "expect": "pass",
+      "why": "a challenge served with a 403 and a marketing-shaped body"
+    },
+    {
+      "id": "fixture-block-200",
+      "url": "/blocked-200",
+      "kind": "fixture-block",
+      "expect": "block",
+      "why": "a Cloudflare block page served with HTTP 200: the answer is 'blocked', not 'clear'"
+    },
+    {
+      "id": "fixture-widget-live",
+      "url": "/widget-live",
+      "kind": "fixture-widget",
+      "expect": "pass",
+      "why": "a healthy page that merely embeds a Turnstile widget"
+    }
+  ]
+}

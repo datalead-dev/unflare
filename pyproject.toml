@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unflare"
+version = "1.0.0"
+description = "Detect Cloudflare challenges, blocks and Turnstile widgets, and get through the solvable ones. Patchright and Pydoll backends, structured logging."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Ahmed Elkurdi" }]
+keywords = ["cloudflare", "turnstile", "scraping", "patchright", "pydoll", "bot-detection"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Topic :: Internet :: WWW/HTTP :: Browsers",
+]
+# No required runtime dependencies: detection, logging, session storage and the
+# HTTP preflight are standard library only. A browser backend is an extra.
+dependencies = []
+
+[project.optional-dependencies]
+patchright = ["patchright>=1.61.2"]
+pydoll = ["pydoll-python>=2.23.1"]
+all = ["patchright>=1.61.2", "pydoll-python>=2.23.1"]
+
+[project.urls]
+Homepage = "https://github.com/datalead-dev/unflare"
+Repository = "https://github.com/datalead-dev/unflare"
+Issues = "https://github.com/datalead-dev/unflare/issues"
+
+[project.scripts]
+unflare = "unflare.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

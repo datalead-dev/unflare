@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>How to scrape politely</title>
+</head>
+<body>
+  <h1>How to scrape politely</h1>
+  <p>A page that is perfectly readable, with a comment form at the bottom that happens to be
+     guarded by a Turnstile widget. The page is not blocked: only the form is.</p>
+  <p>Robots.txt is a request, not a lock. Rate limits are a conversation. If a site asks you to
+     slow down, slow down. If a site asks you to prove you are a human before you post, that is
+     not the same thing as refusing to serve you the page.</p>
+  <form action="#" method="post">
+    <textarea name="comment" rows="4" cols="40"></textarea>
+    <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA"></div>
+    <input type="hidden" name="cf-turnstile-response" value="">
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <button type="submit">Post comment</button>
+  </form>
+</body>
+</html>
