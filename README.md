@@ -1,3 +1,7 @@
+The hosted version of this job is [Page Unlocker](https://apify.com/datalead/page-unlocker) on Apify, which runs on deflare, the library this one rebuilds.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)](https://www.python.org/downloads/)
+
 # unflare
 
 **Know what is on the page, and get through it when it is solvable.**
@@ -22,12 +26,12 @@ pip install "unflare[patchright] @ git+https://github.com/datalead-dev/unflare"
 ```python
 from unflare import Unflare
 
-uf = Unflare(backend="patchright")          # one instance, reuse it
-outcome = await uf.pass_challenge(page)     # page is already at the URL
+uf = Unflare(backend="patchright") # one instance, reuse it
+outcome = await uf.pass_challenge(page) # page is already at the URL
 
-outcome.solved      # True only with evidence, never guessed from the title
-outcome.route       # "no-challenge" | "turnstile-cdp-iframe" | "fail-fast" | ...
-outcome.attempts    # clicks actually made
+outcome.solved # True only with evidence, never guessed from the title
+outcome.route # "no-challenge" | "turnstile-cdp-iframe" | "fail-fast" | ...
+outcome.attempts # clicks actually made
 outcome.seconds
 ```
 
@@ -76,11 +80,11 @@ The reason both exist rather than one: Patchright's patched driver is what gets 
 One line per attempt, at `info`, on stderr by default. Human-readable and still parseable: every field is `key=value`, and values with spaces are quoted.
 
 ```
-2027-01-01T10:52:08.304+02:00 INFO  attempt target=https://nopecha.com/demo/cloudflare
-    backend=patchright attempt=1 verdict=challenge mode=interstitial
-    signals=dom.challenge_script,title.challenge route=turnstile-cdp-iframe
-    step.locate=953ms step.click=412ms step.wait=4121ms outcome=still-challenged
-    total_ms=5485 reason=clicked-but-challenge-stayed
+2027-01-01T10:52:08.304+02:00 INFO attempt target=https://nopecha.com/demo/cloudflare
+ backend=patchright attempt=1 verdict=challenge mode=interstitial
+ signals=dom.challenge_script,title.challenge route=turnstile-cdp-iframe
+ step.locate=953ms step.click=412ms step.wait=4121ms outcome=still-challenged
+ total_ms=5485 reason=clicked-but-challenge-stayed
 ```
 
 * `signals` is *why*: which detection signals fired, by name.
@@ -125,8 +129,8 @@ Not fewer checks. Four things, in order of how much they save:
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install "unflare[patchright] @ git+https://github.com/datalead-dev/unflare"
-patchright install chromium          # the browser binary
-unflare probe https://example.com    # exit 0 = reached
+patchright install chromium # the browser binary
+unflare probe https://example.com # exit 0 = reached
 ```
 
 On a server with no display, wrap it: `xvfb-run -a unflare probe https://example.com`.
@@ -137,17 +141,17 @@ Exit codes: `0` reached, `1` challenge not solved, `2` blocked, `3` error.
 
 ```python
 Unflare(
-    backend="patchright",   # or "pydoll"
-    max_attempts=3,         # clicks per page
-    settle_ms=1500,         # how long a still-loading page gets to show its challenge
-    widget_wait_s=3.0,      # how long to wait for the widget to render before clicking
-    click_wait_s=4.0,       # how long to wait after a click for evidence
-    solve_deadline_s=25.0,  # hard ceiling for one page
-    verify=True,            # re-check the page after a clearance cookie (recommended)
-    poll_ms=120,            # polling interval
-    nav_timeout_ms=30_000,
-    session=SessionStore(), # or None for no cookie reuse
-    secrets=["..."],        # anything else that must never be logged
+ backend="patchright", # or "pydoll"
+ max_attempts=3, # clicks per page
+ settle_ms=1500, # how long a still-loading page gets to show its challenge
+ widget_wait_s=3.0, # how long to wait for the widget to render before clicking
+ click_wait_s=4.0, # how long to wait after a click for evidence
+ solve_deadline_s=25.0, # hard ceiling for one page
+ verify=True, # re-check the page after a clearance cookie (recommended)
+ poll_ms=120, # polling interval
+ nav_timeout_ms=30_000,
+ session=SessionStore(), # or None for no cookie reuse
+ secrets=["..."], # anything else that must never be logged
 )
 ```
 
@@ -193,27 +197,26 @@ median 0.56s.
 ### What the numbers say
 
 * **Accuracy is the real win.** Every wrong answer in this table belongs to the old library.
-  It reported `solved` on a 200-status block page (3/3 runs), on a healthy page that merely
-  embeds a Turnstile widget (3/3), and on both real interstitials it never actually got through
-  (2/2 each). In a separate probe run during the same session it also reported failure on an
-  interstitial where clearance had in fact arrived (17 s, then `False`). unflare got every one of
-  those right.
+ It reported `solved` on a 200-status block page (3/3 runs), on a healthy page that merely
+ embeds a Turnstile widget (3/3), and on both real interstitials it never actually got through
+ (2/2 each). In a separate probe run during the same session it also reported failure on an
+ interstitial where clearance had in fact arrived (17 s, then `False`). unflare got every one of
+ those right.
 * **Speed where the work was redundant.** On the widget demo: 7.44 s → 0.67 s, because the old
-  library clicked twice and slept 5 s after each click; unflare clicks once and stops the moment
-  the token exists. On a page with an idle widget: 5.12 s → 0.35 s, because it no longer clicks
-  at all. On a blocked page it is 0.08 s instead of 0.11 s and, more importantly, correct.
+ library clicked twice and slept 5 s after each click; unflare clicks once and stops the moment
+ the token exists. On a page with an idle widget: 5.12 s → 0.35 s, because it no longer clicks
+ at all. On a blocked page it is 0.08 s instead of 0.11 s and, more importantly, correct.
 * **Speed on ordinary pages: mostly flat, one regression.** Wikipedia 0.83 s → 0.60 s and a
-  Cloudflare-fronted clear page 1.38 s → 0.99 s, but `quotes.toscrape.com/js` went 0.24 s → 0.34 s:
-  unflare waits for `readyState === "complete"` before calling a page clear, which costs about
-  100 ms on a small JS page. That is the price of not repeating today's false positive, and it
-  is the one place this rewrite is slower.
+ Cloudflare-fronted clear page 1.38 s → 0.99 s, but `quotes.toscrape.com/js` went 0.24 s → 0.34 s:
+ unflare waits for `readyState === "complete"` before calling a page clear, which costs about
+ 100 ms on a small JS page. That is the price of not repeating today's false positive, and it
+ is the one place this rewrite is slower.
 * **The live interstitials did not pass, for either library, on this IP at this hour.** Both were
-  honest about it in different ways: the old library claimed success in 0.2 s, unflare spent
-  ~15 s trying and reported `not-solved` with `reason=clicked-but-challenge-stayed`. Earlier in
-  the same session the same click sequence did clear `nopecha.com/demo/cloudflare` in ~7 s, so
-  this is IP-reputation flakiness, not a code path that never works. It is documented as flaky
-  rather than rounded up.
-
+ honest about it in different ways: the old library claimed success in 0.2 s, unflare spent
+ ~15 s trying and reported `not-solved` with `reason=clicked-but-challenge-stayed`. Earlier in
+ the same session the same click sequence did clear `nopecha.com/demo/cloudflare` in ~7 s, so
+ this is IP-reputation flakiness, not a code path that never works. It is documented as flaky
+ rather than rounded up.
 
 ## Limits
 
@@ -232,6 +235,11 @@ median 0.56s.
 | `Solver.get_coords_if_challenge(page)` | `unflare.locate_widget(adapter)` → `widget.click_point` |
 
 A shim is included if you would rather not touch the call site yet: `from unflare.compat import Solver`.
+
+## Related tools
+
+- **[webpage-to-markdown](https://github.com/datalead-dev/webpage-to-markdown)** is the same problem one step earlier: a URL in, clean Markdown out, with a browser only when a page puts a check in the way. Its browser path uses deflare, the library this one replaces.
+- **[Deflare](https://github.com/dx-bear/deflare)** is that 1.0 library, on PyPI as `deflare`. This repository is the rebuild, and the benchmark above is the comparison.
 
 ## Tests
 
